@@ -1,5 +1,7 @@
 # EPRJ Doctor
 
+![tests](https://github.com/qaq1986/eprj-doctor/actions/workflows/test.yml/badge.svg)
+
 **嘉立创EDA 专业版 `.eprj3` 工程体检与增量审阅工具**
 
 `#嘉立创EDA AI生态热身赛`
