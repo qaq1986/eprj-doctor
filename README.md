@@ -10,42 +10,105 @@
 
 用 AI 生成或修改嘉立创EDA专业版工程时，最常见的安全感缺口不是“文件能不能打开”，而是：
 
-- 导线是不是悬空了？元件是不是漏接了？
+- 导线是不是悬空了？删除导线时是不是留下了悬空引用？
 - 两个元件是不是用了同一个位号（例如两个 R1）？
-- BOM 里的位号、符号、封装引用是否前后一致？
-- 一次自动改版之后，哪些网络、元件、引脚被悄悄改动了？
-- 工程文件里有没有悬空的引用或损坏的记录？
+- 元件的符号、器件引用还在不在？
+- 一次自动改版之后，哪些元件被增删或改动，哪些页的导线几何变了？
+- 日志里有没有损坏的记录？
 
-这些问题通常在打开 GUI 之后才被发现，或者在生成制造文件之后才暴露。**EPRJ Doctor** 希望在提交给嘉立创EDA 之前，用一条命令完成本地、离线、可重复的工程体检，并把结果变成机器可读的 JSON 和可读的 Markdown 报告。
+这些问题通常在打开 GUI 之后才被发现，或者在导出制造文件之后才暴露。**EPRJ Doctor** 希望在提交给嘉立创EDA 之前，用一条命令完成本地、离线、可重复的工程体检，并把结果变成机器可读的 JSON 和可读的 Markdown 报告。
 
-## 目标功能（立项范围）
+## 快速开始
 
-1. **读取 `.eprj3` 文件夹工程**：解析 `.eprj3` 索引、`.esch2` 原理图页、`.epcb2` PCB 源文件；按日志记录规则（ticket 大者胜）还原有效数据。
-2. **结构体检规则**：缺失或损坏的 DOCHEAD、坏 JSON 行、悬空 `lineGroup` / `parentId`、空引用。
-3. **原理图检查**：重复位号、未指定位号（`R?` 等）、缺失符号、导线组、单端悬空导线等。
-4. **增量审阅 diff**：比较两个版本，报告新增 / 删除 / 修改的元件、位号、符号、封装以及按导线组聚合的变更。
-5. **可选 AI 解释**：对接 OpenAI 兼容接口（计划接入 DeepSeek 等），把体检结果翻译成修复建议；核心检查全程离线，不上传工程。
-6. **可复现测试**：至少 3 个可运行测试场景（健康工程 + 典型坏例）。
-7. **自动化接入**：清晰的退出码，可作为 CI 或 AI Agent 改版后的回环检查。
+只需要 Python 3.10+，核心检查**零第三方依赖**，全程只读，不修改工程。
+
+```bash
+python -m eprj_doctor check path/to/MyProject
+python -m eprj_doctor check path/to/MyProject --json --out report.json
+python -m eprj_doctor check path/to/MyProject --out report.md
+```
+
+官方示例工程（随本仓库作为只读 fixture）：
+
+```text
+EPRJ Doctor 0.1.0 — eprj3-example
+7 files · 69 documents · 21 schematic components · 6 wire groups · 24 wire segments
+RESULT 0 error(s), 0 warning(s)
+```
+
+退出码：`0` 无 error（默认阈值），`1` 存在 error，`2` 路径/参数错误，`3` 可选的 AI 解释调用失败。CI 里可用 `--fail-on warning` 更严格，或用 `--fail-on never` 只生成报告。
+
+## 检查规则（v0.1）
+
+| 规则 | 级别 | 说明 |
+|---|---|---|
+| EPRJ001 | error | 损坏的日志行（缺少 `||`、JSON 解析失败等） |
+| EPRJ002 | warning | 缺少 `.eprj3` 索引 / format 不是 folder |
+| EPRJ003 | error | `LINE.lineGroup` 指向不存在的 `WIRE` |
+| EPRJ004 | warning | `WIRE` 没有任何成员 `LINE` |
+| EPRJ005 | error | `parentId` 在本文档中不存在（悬空父引用） |
+| EPRJ006 | error | 跨图页的重复位号（如两个 `R1`） |
+| EPRJ007 | warning | 占位位号（如 `R?`） |
+| EPRJ008 | warning | 非电源符号/图框的元件没有 `Designator` 属性 |
+| EPRJ009 | error | `COMPONENT.Symbol` 找不到对应 SYMBOL 文档 |
+| EPRJ010 | error | `COMPONENT.Device` 找不到对应 DEVICE 文档 |
+
+每条发现都带 `code / severity / message / file / line / object_id / hint`，可直接被脚本或 AI Agent 消费。
+
+## 语义化增量审阅
+
+```bash
+python -m eprj_doctor diff old_project new_project
+python -m eprj_doctor diff old_project new_project --json
+```
+
+比较的是**最终一致的工程状态**，而不是原始日志行：
+
+- 新增 / 删除 / 修改的元件（位号变化会体现为删除 + 新增）；
+- 元件属性变化（symbol、device、value、x、y、rotation）；
+- 每页导线几何的变化（按归一化线段集合比较，输出新增/删除了多少段）。
+
+## 可选的 AI 解释（--explain）
+
+核心检查永远离线。只有显式加 `--explain` 时才会调用 OpenAI 兼容的 chat completions 接口：
+
+```bash
+export EPRJ_DOCTOR_API_KEY=...             # PowerShell: $env:EPRJ_DOCTOR_API_KEY="..."
+python -m eprj_doctor check path/to/MyProject --explain --model deepseek-chat
+# 或对已有 JSON 报告：
+python -m eprj_doctor check path/to/MyProject --json --out report.json
+python -m eprj_doctor explain report.json --base-url https://api.deepseek.com --model deepseek-chat
+```
+
+`--base-url` 默认 `https://api.deepseek.com`；任何兼容 OpenAI `/chat/completions` 的服务都可以用 `--base-url` 指定。没有 Key 时 `--explain` 会给出明确提示并返回 3，不影响 `check`。
+
+## 可复现测试
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+测试覆盖 5 个可运行场景 + 1 个本地 mock 的模型接口形状测试：
+
+1. `test_case1_official_example_is_clean` — 官方 eprj3-example（只读 fixture）→ 无发现。
+2. `test_case2_duplicate_designator` — 把 R2 改成 R1 → 报 `EPRJ006`。
+3. `test_case3_deleted_wire_group` — 将 WIRE 写为空载荷（删除）→ 报 `EPRJ003`。
+4. `test_case4_corrupted_line` — 追加坏行 → 报 `EPRJ001`。
+5. `test_case5_semantic_diff` — 位号 R2→R2X + 改一段导线 → diff 报告新增/删除元件与导线变化。
+6. `test_openai_compatible_request_shape` — 本地 HTTP mock 验证 `/chat/completions` 请求形状。
+
+详见 [tests/fixtures/README.md](tests/fixtures/README.md) 与 [目标验收表.md](目标验收表.md)。
+
+## 设计要点
+
+- **只读**：从不写入被检查的工程。
+- **最终一致性**：`ticket` 更大的记录胜出；同 ticket 时文档头 `client` 更大者胜；空载荷为 tombstone（删除）。
+- **多文档日志**：一个 `.esch2` 可以包含 SYMBOL、FOOTPRINT、DEVICE、SCH_PAGE 等多个 DOCHEAD 文档；按文档隔离引用空间。
+- **不依赖 GUI / 不上传私有工程**：适合放在 CI 或 AI Agent 的“生成 → 检查 → 修复”回环里。
+- **诚实的边界**：这是静态结构规则检查，不是 DRC 的替代品；目前不做完整的引脚级网络提取和电气验证。
 
 ## 当前状态
 
-- 2026-12-15：完成立项登记，开始制定项目目标与验收表。
-- 下一步：实现解析器与第一批规则（见 [目标验收表](目标验收表.md)）。
-
-## 为什么是“工具生态赛道”
-
-EPRJ Doctor 不依赖某个特定模型厂商：它提供 CLI、JSON 输出和 Python API，任何 AI Agent 或 CI 系统都可以在生成或修改工程后调用；可选的 AI 解释层只负责把规则结果组织成更容易读的修复建议，不参与判定。
-
-## 目录（规划）
-
-```
-eprj_doctor/      # 核心包
-tests/            # 可复现测试
-docs/             # 说明与设计
-目标验收表.md      # 目标验收表
-```
-
-## 许可证
-
-[MIT](LICENSE)
+- 2026-12-15：完成立项登记；实现解析器、10 条结构规则、JSON/Markdown 报告、语义 diff、可选 AI 解释层和可复现测试。
+- 待完成：演示视频、提交作品；补充更丰富的样例行与文档。
+- 许可证：[MIT](LICENSE)
