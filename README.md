@@ -110,7 +110,7 @@ python -m unittest discover -s tests -v
 5. `test_case5_semantic_diff` — 位号 R2→R2X + 改一段导线 → diff 报告新增/删除元件与导线变化。
 6. `test_openai_compatible_request_shape` — 本地 HTTP mock 验证 `/chat/completions` 请求形状。
 
-详见 [tests/fixtures/README.md](tests/fixtures/README.md) 与 [目标验收表.md](目标验收表.md)。
+详见 [tests/fixtures/README.md](tests/fixtures/README.md)、[目标验收表.md](目标验收表.md) 和 [docs/SUBMISSION.md](docs/SUBMISSION.md)。
 
 ## 设计要点
 
