@@ -38,6 +38,19 @@ RESULT 0 error(s), 0 warning(s)
 
 退出码：`0` 无 error（默认阈值），`1` 存在 error，`2` 路径/参数错误，`3` 可选的 AI 解释调用失败。CI 里可用 `--fail-on warning` 更严格，或用 `--fail-on never` 只生成报告。
 
+## 演示视频
+
+[![EPRJ Doctor demo cover](docs/demo-cover.png)](docs/demo.mp4)
+
+89 秒演示：[docs/demo.mp4](docs/demo.mp4)（1920×1080，H.264，约 1.7 MB）。
+视频里的命令与输出来自真实运行；想自己复现，执行 `python examples/demo.py`。
+
+复现视频（需要 Pillow 与本地 ffmpeg；本机使用 imageio-ffmpeg 提供的 ffmpeg）：
+
+```bash
+python tools/make_demo_video.py
+```
+
 ## 检查规则（v0.1）
 
 | 规则 | 级别 | 说明 |
@@ -109,6 +122,6 @@ python -m unittest discover -s tests -v
 
 ## 当前状态
 
-- 2026-12-15：完成立项登记；实现解析器、10 条结构规则、JSON/Markdown 报告、语义 diff、可选 AI 解释层和可复现测试。
-- 待完成：演示视频、提交作品；补充更丰富的样例行与文档。
+- 2026-12-15：提交报名立项（等待审核）；实现解析器、10 条结构规则、JSON/Markdown 报告、语义 diff、可选 AI 解释层和可复现测试；录好 89 秒演示视频。
+- 待完成：提交作品、根据评审反馈迭代；补充更丰富的样例行与文档。
 - 许可证：[MIT](LICENSE)
