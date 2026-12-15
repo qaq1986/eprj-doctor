@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
 from eprj_doctor import cli  # noqa: E402
 from eprj_doctor.diff import diff_projects  # noqa: E402
 from eprj_doctor.explain import build_messages, explain_report  # noqa: E402
+from eprj_doctor.official import find_cli, validate_project  # noqa: E402
 from eprj_doctor.parser import load_project  # noqa: E402
 from eprj_doctor.rules import check_project  # noqa: E402
 
@@ -204,6 +205,31 @@ class ExplainShapeTests(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+@unittest.skipUnless(find_cli(), "lceda-pro / easyeda-pro CLI is not installed on this host")
+class OfficialValidationTests(unittest.TestCase):
+    def test_official_format_validate_bridge(self) -> None:
+        project = load_project(FIXTURE)
+        v = validate_project(project)
+        self.assertTrue(v["available"])
+        self.assertEqual(v["files"], len(project.files))
+        self.assertIn("problems", v)
+        self.assertIsInstance(v["summary"]["error"], int)
+        # The public example is accepted by our semantic rules but has legacy
+        # schema gaps under the official validator: the bridge must surface
+        # them instead of hiding them.
+        self.assertTrue(v["problems"])
+        self.assertTrue(all("file" in p and "line" in p for p in v["problems"]))
+
+    def test_cli_official_flag_attaches_report(self) -> None:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["check", str(FIXTURE), "--official", "--official-lenient", "--json"])
+        self.assertEqual(rc, 1)
+        data = json.loads(buf.getvalue())
+        self.assertIn("official_validation", data)
+        self.assertTrue(data["official_validation"]["available"])
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import sys
 from . import __version__
 from .diff import diff_projects, render_diff_text
 from .explain import ExplainError, explain_report
+from .official import OfficialValidationError, validate_project
 from .parser import load_project
 from .report import build_report, render_markdown, render_text
 from .rules import check_project
@@ -31,10 +32,16 @@ def _write_out(path: str, text: str) -> None:
 
 def _cmd_check(args: argparse.Namespace) -> int:
     try:
-        _project, _findings, report = _load_and_check(args.path)
+        project, _findings, report = _load_and_check(args.path)
     except FileNotFoundError as exc:
         print(f"eprj-doctor: {exc}", file=sys.stderr)
         return 2
+    if args.official:
+        try:
+            report["official_validation"] = validate_project(project, cli=args.official_cli, lenient=args.official_lenient)
+        except OfficialValidationError as exc:
+            print(f"eprj-doctor: 官方 format.validate 不可用：{exc}", file=sys.stderr)
+            return 3
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
@@ -59,9 +66,10 @@ def _cmd_check(args: argparse.Namespace) -> int:
             return 3
 
     summary = report["summary"]
-    if args.fail_on == "warning" and (summary["error"] or summary["warning"]):
+    off = report.get("official_validation", {}).get("summary", {})
+    if args.fail_on == "warning" and (summary["error"] or summary["warning"] or off.get("error", 0) or off.get("warning", 0)):
         return 1
-    if args.fail_on == "error" and summary["error"]:
+    if args.fail_on == "error" and (summary["error"] or off.get("error", 0)):
         return 1
     return 0
 
@@ -113,6 +121,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--out", help="写入 Markdown 报告")
     c.add_argument("--fail-on", choices=["error", "warning", "never"], default="error", help="退出码阈值（默认 error）")
     c.add_argument("--explain", action="store_true", help="可选：调用 OpenAI 兼容模型解释结果（需要 EPRJ_DOCTOR_API_KEY）")
+    c.add_argument("--official", action="store_true", help="可选：同时调用本机嘉立创EDA CLI 的官方 format.validate（会较慢）")
+    c.add_argument("--official-cli", default=None, help="lceda-pro / easyeda-pro 可执行文件路径（默认自动查找）")
+    c.add_argument("--official-lenient", action="store_true", help="--official 时传递 --lenient（旧工程缺新必填字段降级为 warning）")
     c.add_argument("--model", default="deepseek-chat", help="--explain 的模型名")
     c.add_argument("--base-url", default="https://api.deepseek.com", help="--explain 的 OpenAI 兼容 base URL")
     c.set_defaults(func=_cmd_check)

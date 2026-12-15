@@ -38,6 +38,23 @@ RESULT 0 error(s), 0 warning(s)
 
 退出码：`0` 无 error（默认阈值），`1` 存在 error，`2` 路径/参数错误，`3` 可选的 AI 解释调用失败。CI 里可用 `--fail-on warning` 更严格，或用 `--fail-on never` 只生成报告。
 
+### 可选：联动嘉立创EDA 官方 format.validate
+
+```bash
+python -m eprj_doctor check path/to/MyProject --official
+python -m eprj_doctor check path/to/MyProject --official --official-lenient
+```
+
+本机装有嘉立创EDA专业版 CLI（`lceda-pro`，4.1.70+）时可加 `--official`：它会逐个调用官方
+`format validate --file`，把官方的 error / warning / hint 合并进 JSON 与 Markdown 报告，并把
+官方 error 计入退出码。`--official-lenient` 会把“旧工程缺新必填字段”降级为 warning。
+该开关默认关闭，所以 CI 或没装 EDA 的机器上核心检查不受影响。
+
+**两类检查是分层的**：本工具自有的 10 条规则在官方 eprj3-example 上是 0 error；
+而本机 4.1.128 的官方 validator 对同一个旧示例仍报 43 error / 7 warning（多为旧 schema
+缺字段、缺 BLOB 图片等）；加 `--official --official-lenient` 后仍有 5 error / 45 warning。
+报告会分开呈现这两类结果，不会把“自有规则通过”说成“官方 schema 通过”。
+
 ## 演示视频
 
 [![EPRJ Doctor demo cover](docs/demo-cover.png)](docs/demo.mp4)
@@ -101,7 +118,7 @@ python -m eprj_doctor explain report.json --base-url https://api.deepseek.com --
 python -m unittest discover -s tests -v
 ```
 
-测试覆盖 5 个可运行场景 + 1 个本地 mock 的模型接口形状测试：
+测试覆盖 5 个可运行场景 + 1 个本地 mock 的模型接口形状测试；若本机装了 lceda-pro，还会运行 2 个官方 validator 联动测试（CI 中自动跳过）：
 
 1. `test_case1_official_example_is_clean` — 官方 eprj3-example（只读 fixture）→ 无发现。
 2. `test_case2_duplicate_designator` — 把 R2 改成 R1 → 报 `EPRJ006`。
@@ -109,6 +126,8 @@ python -m unittest discover -s tests -v
 4. `test_case4_corrupted_line` — 追加坏行 → 报 `EPRJ001`。
 5. `test_case5_semantic_diff` — 位号 R2→R2X + 改一段导线 → diff 报告新增/删除元件与导线变化。
 6. `test_openai_compatible_request_shape` — 本地 HTTP mock 验证 `/chat/completions` 请求形状。
+7. `test_official_format_validate_bridge` — 用本机官方 CLI 验证示例 7 个源文件，确认问题带 file/line 回填（无 CLI 时 skipped）。
+8. `test_cli_official_flag_attaches_report` — 验证 `--official --official-lenient --json` 输出 `official_validation` 且官方 error 计入退出码（无 CLI 时 skipped）。
 
 详见 [tests/fixtures/README.md](tests/fixtures/README.md)、[目标验收表.md](目标验收表.md) 和 [docs/SUBMISSION.md](docs/SUBMISSION.md)。
 
@@ -122,6 +141,6 @@ python -m unittest discover -s tests -v
 
 ## 当前状态
 
-- 2026-12-15：提交报名立项（等待审核）；实现解析器、10 条结构规则、JSON/Markdown 报告、语义 diff、可选 AI 解释层和可复现测试；录好 89 秒演示视频。
+- 2026-12-15：提交报名立项（等待审核）；实现解析器、10 条结构规则、JSON/Markdown 报告、语义 diff、可选 AI 解释层、官方 `format.validate` 联动和可复现测试；录好 89 秒演示视频。本机 10 个测试全部通过（CI 无 lceda-pro，自动跳过 2 个官方联动测试）。
 - 待完成：提交作品、根据评审反馈迭代；补充更丰富的样例行与文档。
 - 许可证：[MIT](LICENSE)

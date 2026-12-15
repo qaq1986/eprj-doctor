@@ -23,6 +23,7 @@ EPRJ Doctor 是给 AI 生成/修改的嘉立创EDA `.eprj3` 工程用的一把�
 | ≥3 个可运行测试 | 完成 5 场景 + 1 个 mock 接口测试，共 8 个测试 | `python -m unittest discover -s tests -v` |
 | 可选 AI 解释 | 已实现，本地 mock 验证协议；未使用真实 Key 调用 | `eprj_doctor/explain.py`, `test_openai_compatible_request_shape` |
 | 演示视频 | 完成（89 秒，1080p） | `docs/demo.mp4` |
+| 官方 format.validate 联动（可选） | 完成；`--official` / `--official-lenient` | `eprj_doctor/official.py`；本机 2 个联动测试通过 |
 
 ## 复现命令
 

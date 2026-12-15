@@ -60,6 +60,24 @@ def render_markdown(report: dict[str, Any], max_findings: int = 500) -> str:
     lines.append(f"| 导线组 | {stats_.get('wire_groups', 0)} |")
     lines.append(f"| 导线线段 | {stats_.get('wire_segments', 0)} |")
     lines.append("")
+    official = report.get("official_validation")
+    if official:
+        os_ = official.get("summary", {})
+        lines.append("## 官方 format.validate（可选）")
+        lines.append("")
+        lines.append(f"- CLI：`{official.get('cli', '')}`")
+        lines.append(f"- 文件：{official.get('files', 0)} · error {os_.get('error', 0)} · warning {os_.get('warning', 0)} · info {os_.get('info', 0)} · lenient={official.get('lenient', False)}")
+        bc = official.get("by_code") or {}
+        if bc:
+            lines.append("- 类型：" + "、".join(f"{k}×{v}" for k, v in bc.items()))
+        lines.append("")
+        probs = [p for p in official.get("problems", []) if p.get("severity") in ("error", "warning")]
+        for p in probs[:200]:
+            loc = f"{p.get('file', '')}:{p.get('line', 0)}"
+            lines.append(f"- [{p.get('severity', '')}] {p.get('code', '')} {p.get('message', '')} — `{loc}`")
+            if p.get("hint"):
+                lines.append(f"  - 建议：{p['hint']}")
+        lines.append("")
     findings = report.get("findings", [])
     lines.append(f"## 发现（{len(findings)} 条）")
     lines.append("")
@@ -107,4 +125,16 @@ def render_text(report: dict[str, Any]) -> str:
         if f.get("line"):
             loc += f":{f['line']}"
         lines.append(f"[{f.get('severity', '').upper()}] {f.get('code', '')} {f.get('message', '')} ({loc})")
+    official = report.get("official_validation")
+    if official:
+        os_ = official.get("summary", {})
+        lines.append(
+            f"OFFICIAL format.validate: {os_.get('error', 0)} error(s), {os_.get('warning', 0)} warning(s), "
+            f"{os_.get('info', 0)} info · files={official.get('files', 0)}"
+        )
+        for p in [x for x in official.get("problems", []) if x.get("severity") in ("error", "warning")][:20]:
+            lines.append(f"[OFFICIAL:{p.get('severity', '')}] {p.get('code', '')} {p.get('message', '')} "
+                         f"({p.get('file', '')}:{p.get('line', 0)})")
+        if len([x for x in official.get("problems", []) if x.get("severity") in ("error", "warning")]) > 20:
+            lines.append("... 更多官方 validator 问题已写入 JSON / Markdown 报告")
     return "\n".join(lines) + "\n"
