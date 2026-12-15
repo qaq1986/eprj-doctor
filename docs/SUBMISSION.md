@@ -3,7 +3,8 @@
 - 项目名称：EPRJ Doctor：嘉立创EDA 工程体检与增量审阅工具
 - 赛道：工具生态赛道（插件 / CLI / SDK / 脚本）
 - GitHub 仓库：https://github.com/qaq1986/eprj-doctor
-- 演示视频：https://github.com/qaq1986/eprj-doctor/raw/main/docs/demo.mp4
+- 演示视频：https://github.com/qaq1986/eprj-doctor/releases/download/v0.1.0/demo.mp4
+- GitHub Release：https://github.com/qaq1986/eprj-doctor/releases/tag/v0.1.0
 - 视频封面：https://github.com/qaq1986/eprj-doctor/raw/main/docs/demo-cover.png
 - 参赛话题：`#嘉立创EDA AI生态热身赛`
 - 立项状态：2026-12-15 已提交，页面显示「审核中」

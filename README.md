@@ -60,6 +60,7 @@ python -m eprj_doctor check path/to/MyProject --official --official-lenient
 [![EPRJ Doctor demo cover](docs/demo-cover.png)](docs/demo.mp4)
 
 89 秒演示：[docs/demo.mp4](docs/demo.mp4)（1920×1080，H.264，约 1.7 MB）。
+也可以从 [GitHub Release v0.1.0](https://github.com/qaq1986/eprj-doctor/releases/download/v0.1.0/demo.mp4) 直接下载。
 视频里的命令与输出来自真实运行；想自己复现，执行 `python examples/demo.py`。
 
 复现视频（需要 Pillow 与本地 ffmpeg；本机使用 imageio-ffmpeg 提供的 ffmpeg）：
