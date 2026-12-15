@@ -25,9 +25,6 @@ RULE_CATALOG: dict[str, dict[str, str]] = {
     "EPRJ008": {"severity": "warning", "title": "缺少位号属性", "hint": "非电源符号/图框的元件上没有 Designator 属性。"},
     "EPRJ009": {"severity": "error", "title": "符号引用失效", "hint": "COMPONENT 的 Symbol 属性值不在本文件的 SYMBOL 文档 uuid 中。"},
     "EPRJ010": {"severity": "error", "title": "器件引用失效", "hint": "COMPONENT 的 Device 属性值不在本文件的 DEVICE 文档 uuid 中。"},
-    "EPRJ011": {"severity": "warning", "title": "未绑定封装", "hint": "实际元件未声明封装（Footprint/Footprints）。转到 PCB 前请确认是否遗漏。"},
-    "EPRJ012": {"severity": "warning", "title": "重复 DOCHEAD 记录", "hint": "DOCHEAD 的 uuid 重复，文档归属可能异常。"},
-    "EPRJ013": {"severity": "warning", "title": "未指定块/属主", "hint": "记录缺少 id 或使用了无法识别的数据类型，可能在最终一致性归并中丢失。"},
 }
 
 
@@ -97,11 +94,6 @@ def check_project(project: Project) -> list[Finding]:
             )
         )
 
-    doc_uuid_counts: dict[str, int] = defaultdict(int)
-    for d in project.documents:
-        if d.uuid:
-            doc_uuid_counts[d.uuid] += 1
-
     # Per-file reference pools (symbol/device docs are embedded in the
     # same .esch2 log before the page document).
     symbol_uuid_by_file: dict[str, set[str]] = defaultdict(set)
@@ -115,14 +107,6 @@ def check_project(project: Project) -> list[Finding]:
     designators: dict[str, list[tuple[Document, Record, str]]] = defaultdict(list)
 
     for doc in project.documents:
-        # Duplicate doc UUID: only report on the later occurrence to avoid noise.
-        if doc.uuid and doc_uuid_counts[doc.uuid] > 1:
-            # A SYMBOL can legitimately be referenced many times through
-            # COMPONENT references, but DOCHEAD uuids should be unique.
-            if doc.doc_type in ("SCH_PAGE", "PCB", "SYMBOL", "FOOTPRINT", "DEVICE"):
-                # Keep only one finding per uuid (first non-info site).
-                pass
-
         if doc.doc_type not in ("SCH_PAGE", "PCB", "SYMBOL", "FOOTPRINT"):
             continue
 
